@@ -27,12 +27,17 @@ export function bikeModel(mat) { const w = z => [new T.TorusGeometry(0.33, 0.06,
 export class Hero {
   constructor() {
     const m = this.m = toon(), g = this.g = new T.Group(), b = this.b = new T.Group(); g.add(b);
-    const Y = '#ffcb2e'; const body = this.torso = mesh(merge([[cone(0.46, 0.85, 12), Y, [0, 0.62, 0]], [ball(0.4, 14, 10), Y, [0, 1.16, -0.04]], [cone(0.2, 0.4, 8), Y, [0, 1.55, -0.12], [-0.45, 0, 0]], [ball(0.31, 12, 9), '#ffe0c2', [0, 1.13, 0.13]], ...eyes(0.12, 1.15, 0.42, 0.05), [ball(0.05, 6, 5), '#ff9d9d', [-0.2, 1.06, 0.36]], [ball(0.05, 6, 5), '#ff9d9d', [0.2, 1.06, 0.36]], [box(0.1, 0.03, 0.03), '#a04a4a', [0, 1.03, 0.43]], [ball(0.05, 6, 5), '#fff', [0, 0.8, 0.29]], [ball(0.05, 6, 5), '#fff', [0, 0.6, 0.38]],
-      [cyl(0.05, 0.05, 1.05, 7), '#a86f3c', [0.12, 0.85, -0.42], [0, 0, -0.6]], [cyl(0.09, 0.07, 0.14, 8), '#d6dbe8', [0.45, 1.33, -0.42], [0, 0, -0.6]], [cone(0.12, 0.34, 8), '#ff5f8f', [0.57, 1.51, -0.42], [0, 0, -0.6]]]), m); b.add(body);
-    const leg = merge([[box(0.17, 0.2, 0.18), '#5b7fc4', [0, -0.05, 0]], [box(0.2, 0.18, 0.3), '#e8505b', [0, -0.2, 0.04]]]); this.l = [-0.15, 0.15].map(x => { const l = mesh(leg, m); l.position.set(x, 0.3, 0); b.add(l); return l; });
-    const arm = merge([[box(0.14, 0.42, 0.15), Y, [0, -0.16, 0]], [ball(0.09, 6, 5), '#ffe0c2', [0, -0.4, 0]]]); this.a = [-0.36, 0.36].map(x => { const l = mesh(arm, m); l.position.set(x, 0.92, 0); b.add(l); return l; });
+    // 赤いぼうし・茶色のかみ・水色の服・こん色のズボン・むらさきのリュック
+    const SHIRT = '#27b7b0', CAP = '#f0524f', HAIR = '#6b4330';
+    const body = this.torso = mesh(merge([[cone(0.46, 0.85, 12), SHIRT, [0, 0.62, 0]], [ball(0.385, 14, 10), HAIR, [0, 1.16, -0.05]], [ball(0.31, 12, 9), '#ffe0c2', [0, 1.13, 0.13]], ...eyes(0.12, 1.15, 0.42, 0.05), [ball(0.05, 6, 5), '#ff9d9d', [-0.2, 1.06, 0.36]], [ball(0.05, 6, 5), '#ff9d9d', [0.2, 1.06, 0.36]], [box(0.1, 0.03, 0.03), '#a04a4a', [0, 1.03, 0.43]],
+      [ball(0.37, 14, 10), CAP, [0, 1.42, -0.02], [0, 0, 0], [1, 0.6, 1]], [box(0.4, 0.05, 0.24), CAP, [0, 1.43, 0.37], [-0.05, 0, 0]], [ball(0.07, 8, 6), '#fff', [0, 1.66, -0.02]],
+      [box(0.42, 0.42, 0.22), '#8b6fe0', [0, 0.72, -0.36]], [box(0.3, 0.16, 0.08), '#ffd23a', [0, 0.64, -0.48]],
+      [cyl(0.05, 0.05, 1.05, 7), '#a86f3c', [0.12, 0.85, -0.52], [0, 0, -0.6]], [cyl(0.09, 0.07, 0.14, 8), '#d6dbe8', [0.45, 1.33, -0.52], [0, 0, -0.6]], [cone(0.12, 0.34, 8), '#ff5f8f', [0.57, 1.51, -0.52], [0, 0, -0.6]]]), m); b.add(body);
+    const leg = merge([[box(0.17, 0.2, 0.18), '#3f5494', [0, -0.05, 0]], [box(0.2, 0.18, 0.3), '#e8505b', [0, -0.2, 0.04]]]); this.l = [-0.15, 0.15].map(x => { const l = mesh(leg, m); l.position.set(x, 0.3, 0); b.add(l); return l; });
+    const arm = merge([[box(0.14, 0.42, 0.15), SHIRT, [0, -0.16, 0]], [ball(0.09, 6, 5), '#ffe0c2', [0, -0.4, 0]]]); this.a = [-0.36, 0.36].map(x => { const l = mesh(arm, m); l.position.set(x, 0.92, 0); b.add(l); return l; });
     // 建物のうしろにいる時の影絵
-    const gh = new T.Mesh(body.geometry, new T.MeshBasicMaterial({ color: '#ffb000', transparent: true, opacity: 0.55, depthFunc: T.GreaterDepth, depthWrite: false })); gh.renderOrder = 3; b.add(gh);
+    const gh = new T.Mesh(body.geometry, new T.MeshBasicMaterial({ color: '#127a74', opacity: 0.55, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, depthFunc: T.GreaterDepth, depthWrite: false })); b.add(gh);
+    b.traverse(o => { o.renderOrder = 2; }); gh.renderOrder = 1; // 影絵は自分の体より先に描く（体の上にかぶらないように）
     const bal = this.bal = new T.Group(); const bg = merge([['#ff5f7f', -0.35, 0], ['#4fb0ff', 0.35, 0.1], ['#ffd23a', 0, -0.3]].flatMap(([c, x, z]) => [[ball(0.34, 12, 9), c, [x, 2.7, z], [0, 0, 0], [1, 1.2, 1]], [cyl(0.012, 0.012, 1.4, 4), '#5b4a78', [x * 0.5, 1.8, z * 0.5], [z * 0.5, 0, -x * 0.5]]])); bal.add(mesh(bg, toon())); bal.visible = false; b.add(bal);
     G.scene.add(g); Object.assign(this, { x: 0, y: 0, z: 4.6, vx: 0, vy: 0, vz: 0, rot: 0, ground: true, coy: 0, want: 0, bike: null, balT: 0, trampN: 0, sq: 0, safe: [0, 0, 4.6], step: 0, air: 0 });
   }
