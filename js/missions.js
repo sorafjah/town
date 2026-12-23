@@ -5,6 +5,7 @@ import { merge, mesh, toon as rawToon, painted, paint, box, ball, cone, cyl, roc
 import { RAIL, ROAD, TR, LAMPS, lampM, WATER, solid } from './town.js';
 import { floor, push, bikeModel, inPond, local } from './hero.js';
 import * as fx from './fx.js';
+import * as ex from './extra.js';
 import { sfx } from './audio.js';
 export const MS = [
   { id: 'pigeon', c: '#8fa2d6', x: -4.6, z: 1.4, t: 'ハトに つっこもう' },
@@ -23,15 +24,21 @@ export const MS = [
   { id: 'ring', c: '#a78bff', x: 9.7, z: 12.6, y: 5.8, t: '自転車で 輪を くぐろう' },
   { id: 'pin', c: '#ff8ad0', x: 15.4, z: 8.75, y: 2, t: '自転車で ピンを たおそう' },
 ];
+MS.push(...ex.EX);
+// 30個の中から毎回15個。最初の3つは簡単なもの
+const EASY = ['pigeon', 'fountain', 'flower', 'cat', 'people', 'kick', 'coin', 'bench'];
+const mix = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+export let plan = [];
+export function setPlan(ids) { const ok = ids?.length === 15 && ids.every(i => MS.some(m => m.id === i)); if (ok) plan = [...ids]; else { const head = mix(EASY).slice(0, 3); plan = [...head, ...mix(MS.map(m => m.id).filter(i => !head.includes(i))).slice(0, 12)]; } }
 const st = Object.fromEntries(MS.map(m => [m.id, m])); let A = {}, H, timer = 0; export const info = { timer: 0, text: '' };
 // id を渡した物は、その目標の番が来た時だけ色がつく
 const F = {}; const force = id => F[id] ||= { value: 0 }; const toon = id => painted(rawToon(), id ? force(id) : undefined);
 const live = (parts, id) => { const m = mesh(merge(parts), toon(id)); G.scene.add(m); return m; };
 let later_ = []; export const skip = () => { const c = cur(); if (c) { later_ = later_.filter(i => i !== c.id); later_.push(c.id); } };
-export const cur = () => MS.find(m => !G.done.includes(m.id) && !later_.includes(m.id)) || MS.find(m => m.id === later_.find(i => !G.done.includes(i)));
+export const cur = () => st[plan.find(i => !G.done.includes(i) && !later_.includes(i)) || later_.find(i => !G.done.includes(i))];
 const d2 = (o, x = H.x, z = H.z) => Math.hypot(o.x - x, o.z - z);
 export const has = id => G.done.includes(id);
-export function complete(id, x, z, quiet) { if (has(id)) return; G.done.push(id); const m = st[id], c = C[G.done.length - 1]; c.set(x ?? m.x, z ?? m.z, quiet ? 9.5 : 0.1); if (quiet) return; m.grow = c; sfx('color'); shake(0.2); fx.ring(c.x, c.y, 9, m.c, 0.9, 0.3); fx.burst(H.x, H.y + 1, H.z, m.c, 34, 9, 0.24, 1.7); for (let i = 0; i < 8; i++) fx.burst(H.x, H.y + 1, H.z, pick(MS).c, 3, 8, 0.2, 1.8); fx.glow(H.x, H.y + 1, H.z, m.c, 6, 0.5); G.onColor(m); }
+export function complete(id, x, z, quiet) { if (has(id) || !plan.includes(id)) return; G.done.push(id); const m = st[id], c = C[G.done.length - 1]; c.set(x ?? m.x, z ?? m.z, quiet ? 9.5 : 0.1); if (quiet) return; m.grow = c; sfx('color'); shake(0.2); fx.ring(c.x, c.y, 9, m.c, 0.9, 0.3); fx.burst(H.x, H.y + 1, H.z, m.c, 34, 9, 0.24, 1.7); for (let i = 0; i < 8; i++) fx.burst(H.x, H.y + 1, H.z, pick(MS).c, 3, 8, 0.2, 1.8); fx.glow(H.x, H.y + 1, H.z, m.c, 6, 0.5); G.onColor(m); }
 // ボールや小物の動き
 function roll(o, dt, r, bounce = 0.55) {
   const sp = Math.hypot(o.vx, o.vz), py = o.y; o.vy -= 20 * dt; o.x += o.vx * dt; o.z += o.vz * dt; o.y += o.vy * dt; const h = push(o, r, o.y - r, r * 2); if (h) { const d = o.vx * h[0] + o.vz * h[1]; if (d < 0) { o.vx -= 1.6 * d * h[0]; o.vz -= 1.6 * d * h[1]; } }
@@ -40,7 +47,7 @@ function roll(o, dt, r, bounce = 0.55) {
   o.m.position.set(o.x, o.y + (o.off || 0), o.z); if (sp > 0.3) { o.m.rotation.x += o.vz * dt / r; o.m.rotation.z -= o.vx * dt / r; } if (o.y < -9) { [o.x, o.y, o.z] = o.home; o.vx = o.vy = o.vz = 0; }
 }
 export function init(hero) {
-  H = hero; const S = G.scene;
+  H = hero; const S = G.scene; ex.init(live);
   // ハト
   const pg = merge([[ball(0.2, 8, 6), '#a9b6d8', [0, 0.22, 0], [0, 0, 0], [0.85, 0.8, 1.3]], [ball(0.12, 8, 6), '#5f7fb0', [0, 0.42, 0.2]], [cone(0.04, 0.12, 5), '#ffb52e', [0, 0.41, 0.35], [1.57, 0, 0]], [box(0.16, 0.05, 0.24), '#7f8fb8', [0, 0.24, -0.3]]]), pm = toon('pigeon'), wg = merge([[box(0.34, 0.04, 0.24), '#8d9cc8', [0.17, 0, 0]]]);
   A.pig = Array.from({ length: 13 }, (_, i) => { const m = mesh(pg, pm), w = [1, -1].map(s => { const q = new T.Mesh(wg, pm); q.position.set(s * 0.1, 0.3, 0); if (s < 0) q.rotation.y = Math.PI; m.add(q); return q; }); S.add(m); const a = i * 2.4, r = 0.35 * Math.sqrt(i) + 0.2; return { m, w, hx: -4.6 + Math.sin(a) * r * 1.2, hz: 1.4 + Math.cos(a) * r, y: 0, ph: rand(6), fly: 0, a }; });
@@ -84,8 +91,8 @@ export function init(hero) {
   A.props = [[7.8, 5.2, 0], [7.8, -5, 0], [-7.8, 5.1, 0], [-7.9, -5, 0], [11.6, 6.6, 1], [-11.6, -1.6, 1], [-4.2, 9.2, 1], [6, 15.9, 2], [-11.8, -7, 2], [-11.9, -7.8, 2], [-11.8, -7.4, 2, 0.8], [2.4, 5, 1], [-9.8, 15, 2], [13, 6.6, 2]].map(([x, z, k, y = 0]) => { const m = mesh([cone_, bin, pot][k], paint); S.add(m); return { x, z, y: 0.31 + y, vx: 0, vy: 0, vz: 0, m, fr: 3, kick: 1.1, home: [x, 3, z] }; });
 }
 export function update(dt) {
-  const t = G.time, sp = Math.hypot(H.vx, H.vz); info.timer = 0; info.text = ''; const now = G.mode === 'title' ? null : cur()?.id; for (const k in F) F[k].value = damp(F[k].value, has(k) || k === now || (k === 'bike' && (now === 'ring' || now === 'pin' || G.fest)) || G.mode === 'title' ? 1 : 0, 6, dt);
-  G.pondOn = has('duck') || has('ring') || G.mode === 'title'; G.basinOn = has('fountain') || now === 'fountain' || G.mode === 'title'; H.pull = !has('cloud') ? A.cloud : null;
+  const t = G.time, sp = Math.hypot(H.vx, H.vz); info.timer = 0; info.text = ''; const now = G.mode === 'title' ? null : cur()?.id; for (const k in F) F[k].value = damp(F[k].value, has(k) || k === now || (k === 'bike' && (needBike(now) || G.fest)) || G.mode === 'title' ? 1 : 0, 6, dt);
+  G.pondOn = has('duck') || has('ring') || has('lily') || now === 'lily' || G.mode === 'title'; G.basinOn = has('fountain') || now === 'fountain' || G.mode === 'title'; H.pull = !has('cloud') ? A.cloud : null;
   for (const m of MS) if (m.grow) { m.grow.z = Math.min(m.grow.z + dt * (3 + m.grow.z * 1.2), 9.5); if (m.grow.z >= 9.5) m.grow = null; }
   // ハト
   if (!A.pf && d2(st.pigeon) < 1.7 && H.y < 1) { A.pf = 1; sfx('flap'); fx.burst(H.x, 0.6, H.z, '#ffffff', 16, 6, 0.14); A.pig.forEach((p, i) => { p.fly = 0.01; p.va = Math.atan2(p.hx - H.x, p.hz - H.z); }); complete('pigeon'); }
@@ -127,14 +134,16 @@ export function update(dt) {
   A.ring.scale.setScalar(1 + Math.sin(t * 5) * 0.05); A.ring.visible = has('ring') || now === 'ring' || G.mode === 'title'; A.ring.material.color.set(has('ring') ? '#ffd23a' : '#a78bff'); if (Math.abs(H.x - 9.7) < 0.6 && Math.hypot(H.y + 0.9 - 3.4, H.z - 12.6) < 2.4 && !(A.rc > t)) { A.rc = t + 1; fx.burst(9.7, 3.3, 12.6, '#a78bff', 24, 8, 0.2, 1.4); if (!has('ring')) complete('ring', 9.7, 13); }
   const B = A.bike; if (H.bike) { B.x = H.x; B.y = H.y; B.z = H.z; B.rot = H.rot; } else if (B.y > 0) B.y = Math.max(floor(B.x, B.z, B.y).y, B.y - 8 * dt); if (B.y < -5 || Math.abs(B.x) > 21 || Math.abs(B.z) > 21) { if (!H.bike) Object.assign(B, { x: -4.5, y: 0, z: 12.6 }); } B.m.position.set(B.x, B.y, B.z); B.m.rotation.set(0, B.rot, H.bike ? 0 : 0.2); info.near = H.bike ? 'おりる' : d2(B) < 1.5 && Math.abs(H.y - B.y) < 1 && !H.carry ? 'のる' : '';
   // 自転車は さわるだけで乗れる
-  const bm = now === 'ring' || now === 'pin'; if (bm && !H.bike && !H.carry && d2(B) < 1.35 && Math.abs(H.y - B.y) < 1.2 && !(A.off > t)) { mount(); } if (H.bike && A.bmOld && !bm && !G.fest) action(); A.bmOld = bm; if (!H.bike && !bm) info.near = G.fest ? info.near : '';
+  const bm = needBike(now); if (bm && !H.bike && !H.carry && d2(B) < 1.35 && Math.abs(H.y - B.y) < 1.2 && !(A.off > t)) { mount(); } if (H.bike && A.bmOld && !bm && !G.fest) action(); A.bmOld = bm; if (!H.bike && !bm) info.near = G.fest ? info.near : '';
+  { const tx = ex.update(now, H, A, complete); if (ex.EX.some(e => e.id === now)) info.text = tx; }
   // 住人
   for (const p of A.ppl) { p.cd -= dt; if (G.fest) { const a = A.ppl.indexOf(p) / 8 * 6.283 + t * 0.35; p.x = damp(p.x, Math.sin(a) * 3.6, 1.5, dt); p.z = damp(p.z, Math.cos(a) * 3.6, 1.5, dt); p.y = 0; p.rot = a + Math.PI; p.m.position.set(p.x, Math.abs(Math.sin(t * 7 + p.k * 6)) * 0.45, p.z); p.m.rotation.set(0, p.rot, Math.sin(t * 7) * 0.15); continue; }
     if (p.cd <= 0) { const len = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]); p.k += p.dir * p.sp * dt / len; if (p.k > 1 || p.k < 0) { p.k = clamp(p.k, 0, 1); p.dir *= -1; } p.x = p.a[0] + (p.b[0] - p.a[0]) * p.k; p.z = p.a[1] + (p.b[1] - p.a[1]) * p.k; p.rot += angDiff(p.rot, Math.atan2((p.b[0] - p.a[0]) * p.dir, (p.b[1] - p.a[1]) * p.dir)) * Math.min(1, dt * 7); }
     else p.rot += angDiff(p.rot, Math.atan2(H.x - p.x, H.z - p.z)) * Math.min(1, dt * 10); p.hop = Math.max(0, p.hop - dt * 2.4); if (d2(p) < 0.85 && Math.abs(H.y - p.y) < 1 && p.cd <= 0) { p.cd = 1.4; p.hop = 1; sfx('pop'); }
     p.m.position.set(p.x, p.y + Math.sin(p.hop * Math.PI) * 0.7 + (p.cd <= 0 ? Math.abs(Math.sin(t * 8 * p.sp)) * 0.06 : 0), p.z); p.m.rotation.set(0, p.rot, p.cd <= 0 ? Math.sin(t * 8 * p.sp) * 0.06 : 0); }
 }
+const needBike = id => id === 'ring' || id === 'pin' || id === 'bikeflag';
 function mount() { const B = A.bike; H.bike = B; H.x = B.x; H.z = B.z; H.y = Math.max(H.y, B.y); H.rot = B.rot; sfx('bike'); fx.burst(B.x, 0.6, B.z, '#ffe45c', 10, 4, 0.13); }
 export function action() { const B = A.bike; if (H.bike) { H.bike = null; A.off = G.time + 2.5; B.x = H.x - Math.cos(H.rot) * 0.8; B.z = H.z + Math.sin(H.rot) * 0.8; if (H.ground) H.hop(4); } else if (info.near) mount(); }
-export function mark() { const m = cur(); if (!m || G.fest) return null; let { x, z, y = 1.9 } = m; if (m.id === 'ring' || m.id === 'pin') { if (!H.bike) { x = A.bike.x; z = A.bike.z; y = 2.2; } else if (m.id === 'ring' && H.ground && !(H.x < 5 && Math.abs(H.z - 12.6) < 1.6)) { x = -1; z = 12.6; y = 1.9; } } if (m.id === 'train' && H.ride?.train) { x = H.x; z = H.z; y = 40; } else if (m.id === 'train') { y = 3.2; if (A.train.wait > 0.3) { const c = A.train.cars.slice(1).sort((a, b) => d2(a) - d2(b))[0]; if (d2(c) < 9) { x = c.x; z = c.z; y = 2.6; } } } if (m.id === 'bell' && H.y < 5) { const i = H.y > 0.9 ? Math.min(3, Math.floor((H.y + 0.2) / 1.1)) : 0; if (H.y < 4) { x = 1.35 + i * 1.62; z = -9; y = 1.1 * (i + 1) + 1.5; } } return { m, x, z, y, c: m.c, d: Math.hypot(x - H.x, z - H.z) }; }
+export function mark() { const m = cur(); if (!m || G.fest) return null; let { x, z, y = 1.9 } = m; if (m.extra) { if (m.bike && !H.bike) { x = A.bike.x; z = A.bike.z; y = 2.2; } else ({ x, y, z } = ex.mark(m, H)); return { m, x, y, z, c: m.c, d: Math.hypot(x - H.x, z - H.z) }; } if (m.id === 'ring' || m.id === 'pin') { if (!H.bike) { x = A.bike.x; z = A.bike.z; y = 2.2; } else if (m.id === 'ring' && H.ground && !(H.x < 5 && Math.abs(H.z - 12.6) < 1.6)) { x = -1; z = 12.6; y = 1.9; } } if (m.id === 'train' && H.ride?.train) { x = H.x; z = H.z; y = 40; } else if (m.id === 'train') { y = 3.2; if (A.train.wait > 0.3) { const c = A.train.cars.slice(1).sort((a, b) => d2(a) - d2(b))[0]; if (d2(c) < 9) { x = c.x; z = c.z; y = 2.6; } } } if (m.id === 'bell' && H.y < 5) { const i = H.y > 0.9 ? Math.min(3, Math.floor((H.y + 0.2) / 1.1)) : 0; if (H.y < 4) { x = 1.35 + i * 1.62; z = -9; y = 1.1 * (i + 1) + 1.5; } } return { m, x, z, y, c: m.c, d: Math.hypot(x - H.x, z - H.z) }; }
 export const parts = A;
